@@ -4,8 +4,8 @@
   "description": "Multi-AI-site desktop wrapper with split view",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --enable-logging",
+    "start": "node launch.js",
+    "dev": "node launch.js --enable-logging",
     "build": "electron-builder"
   },
   "build": {

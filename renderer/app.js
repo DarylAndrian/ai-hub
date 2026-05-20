@@ -3,11 +3,52 @@
 
   /* ── Site Registry ── */
   const SITES = [
-    { id: "mimo",   name: "MiMo AI Studio", url: "https://aistudio.xiaomimimo.com/", abbr: "Mi", color: "#FF6900" },
-    { id: "kimi",   name: "Kimi",           url: "https://www.kimi.com/",             abbr: "Ki", color: "#6C5CE7" },
-    { id: "claude", name: "Claude",          url: "https://claude.ai/",                abbr: "Cl", color: "#D4A574" },
-    { id: "gemini", name: "Gemini",          url: "https://gemini.google.com/app",     abbr: "Ge", color: "#4285F4" },
+    { id: "mimo",    name: "MiMo AI Studio", url: "https://aistudio.xiaomimimo.com/", abbr: "Mi",  color: "#FF6900" },
+    { id: "kimi",    name: "Kimi",           url: "https://www.kimi.com/",             abbr: "Ki",  color: "#6C5CE7" },
+    { id: "claude",  name: "Claude",          url: "https://claude.ai/",                abbr: "Cl",  color: "#D4A574" },
+    { id: "gemini",  name: "Gemini",          url: "https://gemini.google.com/app",     abbr: "Ge",  color: "#4285F4" },
+    { id: "minimax", name: "MiniMax Agent",   url: "https://agent.minimax.io/",         abbr: "Mx",  color: "#00C9A7" },
   ];
+
+  /* ── Logo helpers ── */
+  // Drop a file named {id}.png / {id}.svg / {id}.webp / {id}.jpg into renderer/logos/
+  // and it will automatically be used as the button icon.
+  const LOGO_EXTS = ["svg", "png", "webp", "jpg"];
+  const logoCache = {}; // id → resolved src or null
+
+  function resolveLogoSrc(id) {
+    if (id in logoCache) return logoCache[id];
+    // Synchronously probe by creating a test image per extension.
+    // We return a promise but also expose the result via logoCache once settled.
+    logoCache[id] = null; // placeholder while resolving
+    const base = `logos/${id}`;
+    let resolved = false;
+    LOGO_EXTS.forEach(function (ext) {
+      if (resolved) return;
+      const img = new Image();
+      img.onload = function () {
+        if (resolved) return;
+        resolved = true;
+        logoCache[id] = img.src;
+        // Refresh all rendered pane headers so the logo appears
+        document.querySelectorAll(`.pane-site-btn[data-site="${id}"]`).forEach(function (btn) {
+          applyLogoToBtn(btn, id);
+        });
+      };
+      img.src = base + "." + ext;
+    });
+    return null;
+  }
+
+  function applyLogoToBtn(btn, id) {
+    const src = logoCache[id];
+    if (src) {
+      btn.innerHTML = `<img src="${src}" alt="${id}" class="site-logo-img" />`;
+    } else {
+      const site = SITES.find(function (s) { return s.id === id; });
+      btn.textContent = site ? site.abbr : id;
+    }
+  }
 
   const LAYOUTS = ["single", "horizontal", "vertical", "quad"];
   let currentLayoutIndex = 0;
@@ -62,12 +103,15 @@
     SITES.forEach(function (site) {
       var btn = document.createElement("button");
       btn.className = "pane-site-btn";
+      btn.dataset.site = site.id;
       if (paneAssignments[paneIndex] === site.id) {
         btn.classList.add("selected");
-        btn.style.color = site.color;
+        btn.style.setProperty("--site-color", site.color);
       }
-      btn.textContent = site.abbr;
       btn.title = site.name;
+      // Start resolving logo (async); fill abbr as fallback immediately
+      resolveLogoSrc(site.id);
+      applyLogoToBtn(btn, site.id);
       btn.addEventListener("click", function () {
         paneAssignments[paneIndex] = site.id;
         renderPaneGrid();

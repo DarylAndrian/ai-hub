@@ -55,12 +55,19 @@ html, body {
   color: var(--accent);
 }
 .titlebar-controls { display: flex; -webkit-app-region: no-drag; }
+.site-logo-img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
 .titlebar-btn {
   display: flex; align-items: center; justify-content: center;
   width: 46px; height: var(--titlebar-h);
   background: none; border: none;
   color: var(--text-secondary);
   cursor: pointer;
+  outline: none;
   transition: background 0.15s, color 0.15s;
 }
 .titlebar-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
@@ -114,9 +121,17 @@ html, body {
   cursor: pointer;
   transition: all 0.15s;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 .pane-header .pane-site-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
-.pane-header .pane-site-btn.selected { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+.pane-header .pane-site-btn.selected {
+  background: color-mix(in srgb, var(--site-color, var(--accent)) 12%, transparent);
+  color: var(--site-color, var(--accent));
+  border-color: var(--site-color, var(--accent));
+}
 .pane-header .pane-label {
   margin-left: auto;
   font-family: var(--font-mono);

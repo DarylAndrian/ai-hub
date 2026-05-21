@@ -92,6 +92,75 @@
     mainContent.appendChild(grid);
   }
 
+  function renderPaneContent(pane, paneIndex) {
+    var assignedSiteId = paneAssignments[paneIndex];
+    var header = pane.querySelector('.pane-header');
+    
+    // Update active state in header
+    pane.querySelectorAll('.pane-site-btn').forEach(function(btn) {
+      if (btn.dataset.site === assignedSiteId) {
+        btn.classList.add("selected");
+        const site = SITES.find(s => s.id === btn.dataset.site);
+        if (site) btn.style.setProperty("--site-color", site.color);
+      } else {
+        btn.classList.remove("selected");
+        btn.style.removeProperty("--site-color");
+      }
+    });
+
+    if (assignedSiteId) {
+      var site = SITES.find(function (s) { return s.id === assignedSiteId; });
+      if (site) {
+        var webviewArea = document.createElement("div");
+        webviewArea.className = "pane-webview-area";
+
+        var loading = document.createElement("div");
+        loading.className = "pane-loading visible";
+        loading.innerHTML = '<div class="spinner"></div>';
+        webviewArea.appendChild(loading);
+
+        var wv = document.createElement("webview");
+        wv.src = site.url;
+        wv.setAttribute("partition", "persist:" + site.id);
+        wv.setAttribute("allowpopups", "on");
+        wv.setAttribute("autosize", "on");
+        wv.setAttribute("disablewebsecurity", "on");
+
+        wv.addEventListener("did-finish-load", function () {
+          loading.classList.remove("visible");
+          try { header.querySelector('.pane-label').textContent = wv.getTitle().substring(0, 30); } catch (e) {}
+        });
+
+        wv.addEventListener("did-fail-load", function (e) {
+          if (e.errorCode !== -3) {
+            loading.innerHTML =
+              '<div class="pane-placeholder" style="height:100%">' +
+              '<div class="pane-placeholder-text">Failed to load ' + site.name + "</div>" +
+              '<div class="pane-placeholder-hint">Error: ' + e.errorDescription + "</div></div>";
+          }
+        });
+
+        wv.addEventListener("page-title-updated", function (e) {
+          try { header.querySelector('.pane-label').textContent = e.title.substring(0, 30); } catch (err) {}
+        });
+
+        webviewArea.appendChild(wv);
+        pane.appendChild(webviewArea);
+      }
+    } else {
+      var placeholder = document.createElement("div");
+      placeholder.className = "pane-placeholder";
+      placeholder.innerHTML =
+        '<div class="pane-placeholder-icon">' +
+        '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">' +
+        '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>' +
+        '<div class="pane-placeholder-text">No site loaded</div>' +
+        '<div class="pane-placeholder-hint">Click a site icon to load it here</div>';
+      pane.appendChild(placeholder);
+      header.querySelector('.pane-label').textContent = "Pane " + (paneIndex + 1);
+    }
+  }
+
   function createPane(paneIndex) {
     var pane = document.createElement("div");
     pane.className = "pane";
@@ -114,7 +183,14 @@
       applyLogoToBtn(btn, site.id);
       btn.addEventListener("click", function () {
         paneAssignments[paneIndex] = site.id;
-        renderPaneGrid();
+        // Update only this pane's content without re-rendering the whole grid
+        const existingPane = document.querySelectorAll('.pane')[paneIndex];
+        if (existingPane) {
+          // Remove existing content area (webview or placeholder)
+          const oldContent = existingPane.querySelector('.pane-webview-area, .pane-placeholder');
+          if (oldContent) oldContent.remove();
+          renderPaneContent(existingPane, paneIndex);
+        }
       });
       header.appendChild(btn);
     });
@@ -126,7 +202,12 @@
     clearBtn.style.marginLeft = "4px";
     clearBtn.addEventListener("click", function () {
       paneAssignments[paneIndex] = null;
-      renderPaneGrid();
+      const existingPane = document.querySelectorAll('.pane')[paneIndex];
+      if (existingPane) {
+        const oldContent = existingPane.querySelector('.pane-webview-area, .pane-placeholder');
+        if (oldContent) oldContent.remove();
+        renderPaneContent(existingPane, paneIndex);
+      }
     });
     header.appendChild(clearBtn);
 
@@ -136,58 +217,8 @@
     header.appendChild(label);
     pane.appendChild(header);
 
-    /* Content */
-    var assignedSiteId = paneAssignments[paneIndex];
-    if (assignedSiteId) {
-      var site = SITES.find(function (s) { return s.id === assignedSiteId; });
-      if (site) {
-        var webviewArea = document.createElement("div");
-        webviewArea.className = "pane-webview-area";
-
-        var loading = document.createElement("div");
-        loading.className = "pane-loading visible";
-        loading.innerHTML = '<div class="spinner"></div>';
-        webviewArea.appendChild(loading);
-
-        var wv = document.createElement("webview");
-        wv.src = site.url;
-        wv.setAttribute("partition", "persist:" + site.id);
-        wv.setAttribute("allowpopups", "on");
-        wv.setAttribute("autosize", "on");
-        wv.setAttribute("disablewebsecurity", "on");
-
-        wv.addEventListener("did-finish-load", function () {
-          loading.classList.remove("visible");
-          try { label.textContent = wv.getTitle().substring(0, 30); } catch (e) {}
-        });
-
-        wv.addEventListener("did-fail-load", function (e) {
-          if (e.errorCode !== -3) {
-            loading.innerHTML =
-              '<div class="pane-placeholder" style="height:100%">' +
-              '<div class="pane-placeholder-text">Failed to load ' + site.name + "</div>" +
-              '<div class="pane-placeholder-hint">Error: ' + e.errorDescription + "</div></div>";
-          }
-        });
-
-        wv.addEventListener("page-title-updated", function (e) {
-          try { label.textContent = e.title.substring(0, 30); } catch (err) {}
-        });
-
-        webviewArea.appendChild(wv);
-        pane.appendChild(webviewArea);
-      }
-    } else {
-      var placeholder = document.createElement("div");
-      placeholder.className = "pane-placeholder";
-      placeholder.innerHTML =
-        '<div class="pane-placeholder-icon">' +
-        '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">' +
-        '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div>' +
-        '<div class="pane-placeholder-text">No site loaded</div>' +
-        '<div class="pane-placeholder-hint">Click a site icon to load it here</div>';
-      pane.appendChild(placeholder);
-    }
+    // Content rendering delegated to helper
+    renderPaneContent(pane, paneIndex);
 
     return pane;
   }
